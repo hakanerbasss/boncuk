@@ -26,12 +26,13 @@
 // ===== AYARLAR: buradaki sayıları değiştirip ne olduğuna bak! =====
 const KEDI_HIZI = 3;        // Boncuk ne kadar hızlı?
 const HIZLI_KEDI = 5;       // Balık yiyince hızı
-const FARE_HIZI = 1.3;      // Fare ne kadar hızlı?
+const FARE_HIZI = 0.8;      // Fare ne kadar hızlı?
 const HIZLI_SURE = 300;     // Hızlanma süresi (60 = 1 saniye)
 
 const tuval = document.getElementById('oyun');
 const c = tuval.getContext('2d');
 const basili = {};          // hangi oklara basılıyor
+let kus;                    // Boncuk'un arkadaşı kuş
 let kalpler = [], adim = 0;  // Boncuk'un arkasındaki kalpler
 let kedi, fare, balik, puan, hizli, bitti, basladi = false, ses;
 
@@ -44,6 +45,7 @@ function yeniOyun() {
   fare = { x:240, y:100 };
   puan = 0; hizli = 0; bitti = false; kalpler = [];
   yeniBalik();
+  kus = { x:380, y:250, hx:1.5, hy:1, dinlen:0 };
   document.getElementById('yazi').textContent = 'Balık: 0';
 }
 
@@ -69,6 +71,22 @@ function miyav() {
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
     o.connect(g); g.connect(ses.destination);
     o.start(t); o.stop(t + 0.5);
+  } catch (e) {}
+}
+
+// Kuş sesi: iki kısa ince nota
+function cik() {
+  try {
+    if (!ses) return;
+    for (const b of [0, 0.15]) {
+      const o = ses.createOscillator(), g = ses.createGain(), t = ses.currentTime + b;
+      o.frequency.setValueAtTime(1800, t);
+      o.frequency.linearRampToValueAtTime(2600, t + 0.08);
+      g.gain.setValueAtTime(0.1, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+      o.connect(g); g.connect(ses.destination);
+      o.start(t); o.stop(t + 0.1);
+    }
   } catch (e) {}
 }
 
@@ -99,6 +117,18 @@ function hareket() {
   const d = uzaklik(kedi, fare) || 1;
   fare.x += (kedi.x - fare.x) / d * FARE_HIZI;
   fare.y += (kedi.y - fare.y) / d * FARE_HIZI;
+
+  // Kuş ormanda uçar. Boncuk ona dokunursa kuş fareyi uzağa götürür
+  kus.x += kus.hx; kus.y += kus.hy;
+  if (kus.x < 25 || kus.x > 455) kus.hx *= -1;
+  if (kus.y < 25 || kus.y > 535) kus.hy *= -1;
+  if (kus.dinlen > 0) kus.dinlen--;
+  else if (uzaklik(kedi, kus) < 35) {
+    fare.x = kedi.x < 240 ? 455 : 25;
+    fare.y = kedi.y < 280 ? 535 : 25;
+    kus.dinlen = 600;   // 10 saniye dinlenir
+    cik();
+  }
 
   if (uzaklik(kedi, balik) < 35) {
     puan++; hizli = HIZLI_SURE; miyav(); yeniBalik();
@@ -135,6 +165,15 @@ function fareCiz(x, y) {
   daire(x, y+9, 3, '#ff6f91');
 }
 
+function kusCiz(x, y) {
+  daire(x, y, 13, '#ff7a45');                       // gövde
+  daire(x+9, y-9, 8, '#ff7a45');                    // kafa
+  daire(x+11, y-11, 2, '#222');                     // göz
+  ucgen(x+16,y-11, x+26,y-8, x+16,y-5, '#ffd21f');  // gaga
+  const kanat = Math.sin(Date.now()/100) * 12;      // kanat çırpar
+  ucgen(x-8,y, x+6,y, x-8,y-kanat, '#c9471a');
+}
+
 function balikCiz(x, y) {
   ucgen(x+8,y, x+24,y-11, x+24,y+11, '#2f7de1');
   c.fillStyle = '#4aa3ff'; c.beginPath(); c.ellipse(x, y, 16, 10, 0, 0, Math.PI*2); c.fill();
@@ -157,6 +196,9 @@ function ciz() {
   balikCiz(balik.x, balik.y);
   fareCiz(fare.x, fare.y);
   kediCiz(kedi.x, kedi.y);
+  c.globalAlpha = kus.dinlen > 0 ? 0.35 : 1;        // dinlenirken soluk görünür
+  kusCiz(kus.x, kus.y);
+  c.globalAlpha = 1;
 
   if (!basladi || bitti) {
     c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 200, 480, 150);
