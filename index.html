@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Boncuk</title>
+<style>
+  body { margin:0; background:#1f4d2b; color:#fff; font-family:sans-serif; text-align:center;
+         touch-action:none; user-select:none; -webkit-user-select:none; }
+  h1 { margin:6px; font-size:22px; }
+  canvas { background:#8fd16a; border-radius:16px; max-width:96vw; max-height:62vh; }
+  .oklar { display:grid; grid-template-columns:repeat(3,72px); grid-auto-rows:60px; gap:6px;
+           justify-content:center; margin-top:8px; }
+  button { font-size:30px; border:0; border-radius:14px; background:#ffd84d; touch-action:none; }
+</style>
+</head>
+<body>
+<h1>🐱 Boncuk — <span id="yazi">Balık: 0</span></h1>
+<canvas id="oyun" width="480" height="560"></canvas>
+<div class="oklar">
+  <span></span><button data-yon="yukari">⬆️</button><span></span>
+  <button data-yon="sol">⬅️</button><button data-yon="asagi">⬇️</button><button data-yon="sag">➡️</button>
+</div>
+
+<script>
+// ===== AYARLAR: buradaki sayıları değiştirip ne olduğuna bak! =====
+const KEDI_HIZI = 3;        // Boncuk ne kadar hızlı?
+const HIZLI_KEDI = 5;       // Balık yiyince hızı
+const FARE_HIZI = 1.3;      // Fare ne kadar hızlı?
+const HIZLI_SURE = 300;     // Hızlanma süresi (60 = 1 saniye)
+
+const tuval = document.getElementById('oyun');
+const c = tuval.getContext('2d');
+const basili = {};          // hangi oklara basılıyor
+let kalpler = [], adim = 0;  // Boncuk'un arkasındaki kalpler
+let kedi, fare, balik, puan, hizli, bitti, basladi = false, ses;
+
+// Ağaçlar ve çiçekler
+const agaclar  = [[50,70],[420,90],[70,470],[430,480],[240,40]];
+const cicekler = [[130,150],[360,210],[90,300],[300,430],[200,520],[410,340],[170,380]];
+
+function yeniOyun() {
+  kedi = { x:240, y:400 };
+  fare = { x:240, y:100 };
+  puan = 0; hizli = 0; bitti = false; kalpler = [];
+  yeniBalik();
+  document.getElementById('yazi').textContent = 'Balık: 0';
+}
+
+function yeniBalik() {
+  do {
+    balik = { x: 40 + Math.random()*400, y: 40 + Math.random()*480 };
+  } while (uzaklik(balik, kedi) < 120);
+}
+
+function uzaklik(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+// Miyav sesi: sesi yükselip alçalan bir nota
+function miyav() {
+  try {
+    ses = ses || new (window.AudioContext || window.webkitAudioContext)();
+    ses.resume();
+    const o = ses.createOscillator(), g = ses.createGain(), t = ses.currentTime;
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(500, t);
+    o.frequency.linearRampToValueAtTime(900, t + 0.15);
+    o.frequency.linearRampToValueAtTime(450, t + 0.45);
+    g.gain.setValueAtTime(0.2, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    o.connect(g); g.connect(ses.destination);
+    o.start(t); o.stop(t + 0.5);
+  } catch (e) {}
+}
+
+function basla() {
+  if (!basladi) { basladi = true; miyav(); }
+  else if (bitti && bitti + 800 < Date.now()) { yeniOyun(); miyav(); }
+}
+
+function hareket() {
+  if (!basladi || bitti) return;
+
+  const hiz = hizli > 0 ? HIZLI_KEDI : KEDI_HIZI;
+  if (hizli > 0) hizli--;
+  if (basili.sol)    kedi.x -= hiz;
+  if (basili.sag)    kedi.x += hiz;
+  if (basili.yukari) kedi.y -= hiz;
+  if (basili.asagi)  kedi.y += hiz;
+  kedi.x = Math.max(25, Math.min(455, kedi.x));
+  kedi.y = Math.max(25, Math.min(535, kedi.y));
+
+  // Boncuk koşarken arkasında kalpler bırakır
+  if ((basili.sol || basili.sag || basili.yukari || basili.asagi) && ++adim % 10 === 0)
+    kalpler.push({ x:kedi.x, y:kedi.y, omur:60 });
+  for (const k of kalpler) k.omur--;
+  kalpler = kalpler.filter(k => k.omur > 0);
+
+  // Fare her zaman Boncuk'a doğru koşar
+  const d = uzaklik(kedi, fare) || 1;
+  fare.x += (kedi.x - fare.x) / d * FARE_HIZI;
+  fare.y += (kedi.y - fare.y) / d * FARE_HIZI;
+
+  if (uzaklik(kedi, balik) < 35) {
+    puan++; hizli = HIZLI_SURE; miyav(); yeniBalik();
+    document.getElementById('yazi').textContent = 'Balık: ' + puan;
+  }
+  if (uzaklik(kedi, fare) < 30) { bitti = Date.now(); miyav(); }
+}
+
+function daire(x, y, r, renk) {
+  c.fillStyle = renk; c.beginPath(); c.arc(x, y, r, 0, Math.PI*2); c.fill();
+}
+function ucgen(x1,y1,x2,y2,x3,y3, renk) {
+  c.fillStyle = renk; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.lineTo(x3,y3); c.fill();
+}
+
+function kediCiz(x, y) {
+  ucgen(x-22,y-5, x-18,y-32, x-4,y-18, '#ffc400');   // kulaklar
+  ucgen(x+22,y-5, x+18,y-32, x+4,y-18, '#ffc400');
+  daire(x, y, 23, '#ffd21f');                        // sarı kafa
+  daire(x-8, y-4, 4, '#222'); daire(x+8, y-4, 4, '#222');  // gözler
+  daire(x, y+6, 3, '#ff6f91');                       // burun
+  c.strokeStyle = '#6b4b00'; c.lineWidth = 1.5;      // bıyıklar
+  for (const s of [-1,1]) for (const k of [4,11]) {
+    c.beginPath(); c.moveTo(x+s*7, y+8); c.lineTo(x+s*30, y+k); c.stroke();
+  }
+}
+
+function fareCiz(x, y) {
+  c.strokeStyle = '#d98c9c'; c.lineWidth = 3;        // kuyruk
+  c.beginPath(); c.moveTo(x, y-8); c.quadraticCurveTo(x+18, y-24, x+6, y-34); c.stroke();
+  daire(x-10, y-8, 7, '#999'); daire(x+10, y-8, 7, '#999');
+  daire(x, y, 13, '#bbb');
+  daire(x-5, y, 2.5, '#222'); daire(x+5, y, 2.5, '#222');
+  daire(x, y+9, 3, '#ff6f91');
+}
+
+function balikCiz(x, y) {
+  ucgen(x+8,y, x+24,y-11, x+24,y+11, '#2f7de1');
+  c.fillStyle = '#4aa3ff'; c.beginPath(); c.ellipse(x, y, 16, 10, 0, 0, Math.PI*2); c.fill();
+  daire(x-8, y-2, 2.5, '#fff');
+}
+
+function ciz() {
+  c.clearRect(0, 0, 480, 560);
+  for (const [x,y] of cicekler) {
+    for (let i=0;i<5;i++) daire(x+Math.cos(i*1.26)*7, y+Math.sin(i*1.26)*7, 5, '#ff9ecb');
+    daire(x, y, 4, '#fff27a');
+  }
+  for (const [x,y] of agaclar) {
+    c.fillStyle = '#7a4a22'; c.fillRect(x-7, y, 14, 34);
+    daire(x, y-8, 28, '#2e8b3a'); daire(x-18, y+6, 18, '#2e8b3a'); daire(x+18, y+6, 18, '#2e8b3a');
+  }
+  c.font = '20px sans-serif'; c.textAlign = 'center';
+  for (const k of kalpler) { c.globalAlpha = k.omur/60; c.fillText('💖', k.x, k.y); }
+  c.globalAlpha = 1;
+  balikCiz(balik.x, balik.y);
+  fareCiz(fare.x, fare.y);
+  kediCiz(kedi.x, kedi.y);
+
+  if (!basladi || bitti) {
+    c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 200, 480, 150);
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = 'bold 30px sans-serif';
+    c.fillText(bitti ? 'Fare yakaladı! 🐭' : 'Fareden kaç! 🐱', 240, 260);
+    c.font = '22px sans-serif';
+    c.fillText(bitti ? puan + ' balık yedin. Tekrar için dokun' : 'Başlamak için dokun', 240, 310);
+  }
+}
+
+// Oklar: ekrandaki düğmeler ve klavye
+for (const d of document.querySelectorAll('button')) {
+  const yon = d.dataset.yon;
+  d.onpointerdown = e => { e.preventDefault(); basili[yon] = true; basla(); };
+  d.onpointerup = d.onpointerleave = d.onpointercancel = () => basili[yon] = false;
+}
+const tuslar = { ArrowLeft:'sol', ArrowRight:'sag', ArrowUp:'yukari', ArrowDown:'asagi' };
+addEventListener('keydown', e => { if (tuslar[e.key]) { e.preventDefault(); basili[tuslar[e.key]] = true; basla(); } });
+addEventListener('keyup',   e => { if (tuslar[e.key]) basili[tuslar[e.key]] = false; });
+tuval.onpointerdown = basla;
+
+// Oyun döngüsü: saniyede 60 kere hareket ettir ve çiz
+let son = 0, birikim = 0;
+function dongu(an) {
+  birikim += Math.min(100, an - son); son = an;
+  while (birikim >= 1000/60) { hareket(); birikim -= 1000/60; }
+  ciz();
+  requestAnimationFrame(dongu);
+}
+yeniOyun();
+requestAnimationFrame(dongu);
+</script>
+</body>
+</html>
