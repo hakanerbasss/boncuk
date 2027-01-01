@@ -144,59 +144,113 @@ function ucgen(x1,y1,x2,y2,x3,y3, renk) {
   c.fillStyle = renk; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.lineTo(x3,y3); c.fill();
 }
 
+// Yardımcılar: gölge, oval ve ışıklı renk geçişi
+function oval(x, y, rx, ry, renk, aci = 0) {
+  c.fillStyle = renk; c.beginPath(); c.ellipse(x, y, rx, ry, aci, 0, Math.PI*2); c.fill();
+}
+function isik(x, y, r, acik, koyu) {
+  const g = c.createRadialGradient(x - r*0.4, y - r*0.5, r*0.1, x, y, r*1.2);
+  g.addColorStop(0, acik); g.addColorStop(1, koyu); return g;
+}
+function cizgi(x1,y1,cx,cy,x2,y2, kalin, renk) {
+  c.strokeStyle = renk; c.lineWidth = kalin; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x1,y1); c.quadraticCurveTo(cx,cy,x2,y2); c.stroke();
+}
+function goz(x, y) {
+  oval(x, y, 4.5, 5, '#7bc043'); oval(x, y, 1.6, 4, '#111'); oval(x-1.3, y-2, 1.3, 1.3, '#fff');
+}
+
 function kediCiz(x, y) {
-  ucgen(x-22,y-5, x-18,y-32, x-4,y-18, '#ffc400');   // kulaklar
-  ucgen(x+22,y-5, x+18,y-32, x+4,y-18, '#ffc400');
-  daire(x, y, 23, '#ffd21f');                        // sarı kafa
-  daire(x-8, y-4, 4, '#222'); daire(x+8, y-4, 4, '#222');  // gözler
-  daire(x, y+6, 3, '#ff6f91');                       // burun
-  c.strokeStyle = '#6b4b00'; c.lineWidth = 1.5;      // bıyıklar
-  for (const s of [-1,1]) for (const k of [4,11]) {
-    c.beginPath(); c.moveTo(x+s*7, y+8); c.lineTo(x+s*30, y+k); c.stroke();
+  const yuruyor = !bitti && (basili.sol || basili.sag || basili.yukari || basili.asagi);
+  const adimla = yuruyor ? Math.sin(Date.now()/70) * 4 : 0;
+  oval(x, y+30, 26, 7, 'rgba(0,0,0,.25)');                           // gölge
+  const salla = Math.sin(Date.now()/300) * 8;
+  cizgi(x+14,y+18, x+42,y+18, x+32+salla,y-14, 9, '#e59a12');        // kuyruk
+  oval(x, y+12, 18, 17, isik(x, y+12, 18, '#ffe27a', '#e59a12'));    // gövde
+  oval(x, y+16, 9, 11, '#fff3c4');                                   // göbek
+  oval(x-10, y+27+adimla, 7, 5, '#ffd45c'); oval(x+10, y+27-adimla, 7, 5, '#ffd45c'); // patiler
+  for (const s of [-1,1]) {                                          // kulaklar
+    ucgen(x+s*19,y-8, x+s*18,y-33, x+s*3,y-21, '#eda91c');
+    ucgen(x+s*16,y-13, x+s*16,y-27, x+s*7,y-20, '#ff9fb2');
   }
+  oval(x, y-8, 20, 18, isik(x, y-8, 20, '#ffe784', '#eda91c'));      // kafa
+  for (const k of [-6,0,6]) cizgi(x+k,y-25, x+k,y-22, x+k*0.7,y-19, 2, '#c97f0a'); // çizgiler
+  goz(x-8, y-11); goz(x+8, y-11);
+  oval(x-4, y, 6, 5, '#fff6d6'); oval(x+4, y, 6, 5, '#fff6d6');      // ağız çevresi
+  ucgen(x-3,y-4, x+3,y-4, x,y, '#f26b8a');                           // burun
+  for (const s of [-1,1]) for (const k of [-3,2,7])
+    cizgi(x+s*7,y, x+s*18,y+k-2, x+s*29,y+k, 1, '#fffdf0');          // bıyıklar
 }
 
 function fareCiz(x, y) {
-  c.strokeStyle = '#d98c9c'; c.lineWidth = 3;        // kuyruk
-  c.beginPath(); c.moveTo(x, y-8); c.quadraticCurveTo(x+18, y-24, x+6, y-34); c.stroke();
-  daire(x-10, y-8, 7, '#999'); daire(x+10, y-8, 7, '#999');
-  daire(x, y, 13, '#bbb');
-  daire(x-5, y, 2.5, '#222'); daire(x+5, y, 2.5, '#222');
-  daire(x, y+9, 3, '#ff6f91');
+  oval(x, y+13, 15, 5, 'rgba(0,0,0,.25)');
+  const s = Math.sin(Date.now()/150) * 6;
+  cizgi(x,y-10, x+22+s,y-22, x+4,y-36, 2.5, '#d59a9f');              // kuyruk
+  oval(x, y-3, 12, 15, isik(x, y-3, 14, '#c9c2bc', '#6f6864'));      // gövde
+  for (const k of [-1,1]) {
+    oval(x+k*10, y, 7, 7, '#8d8580'); oval(x+k*10, y, 4.5, 4.5, '#e8aeb4');
+  }
+  oval(x, y+6, 9, 10, isik(x, y+6, 10, '#d6d0ca', '#827a75'));       // kafa
+  oval(x-4, y+5, 2, 2.3, '#111'); oval(x+4, y+5, 2, 2.3, '#111');
+  oval(x, y+15, 2.5, 2.2, '#e5808f');
+  for (const k of [-1,1]) { cizgi(x,y+13, x+k*10,y+11, x+k*17,y+9, .8, '#eee');
+                            cizgi(x,y+13, x+k*10,y+14, x+k*16,y+16, .8, '#eee'); }
 }
 
 function kusCiz(x, y) {
-  daire(x, y, 13, '#ff7a45');                       // gövde
-  daire(x+9, y-9, 8, '#ff7a45');                    // kafa
-  daire(x+11, y-11, 2, '#222');                     // göz
-  ucgen(x+16,y-11, x+26,y-8, x+16,y-5, '#ffd21f');  // gaga
-  const kanat = Math.sin(Date.now()/100) * 12;      // kanat çırpar
-  ucgen(x-8,y, x+6,y, x-8,y-kanat, '#c9471a');
+  oval(x, y+30, 12, 4, 'rgba(0,0,0,.18)');
+  const yon = kus.hx > 0 ? 1 : -1, kanat = Math.sin(Date.now()/90) * 14;
+  c.save(); c.translate(x, y); c.scale(yon, 1);                      // gittiği yöne bakar
+  ucgen(-10,0, -28,-6, -26,8, '#5b3a24');                            // kuyruk
+  oval(0, 0, 15, 11, isik(0, 0, 15, '#a9744a', '#5b3a24'));          // gövde
+  oval(4, 3, 10, 8, '#ef6c2f');                                      // turuncu göğüs
+  oval(10, -8, 8.5, 8, isik(10, -8, 9, '#a9744a', '#4d301d'));       // kafa
+  oval(13, -10, 2.2, 2.2, '#111'); oval(12.4, -10.6, .8, .8, '#fff');
+  ucgen(17,-10, 27,-7, 17,-5, '#f2b21d');                            // gaga
+  cizgi(3,-3, -4,-6-kanat, -17,-kanat, 7, '#7d5233');                // kanat
+  c.restore();
 }
 
 function balikCiz(x, y) {
-  ucgen(x+8,y, x+24,y-11, x+24,y+11, '#2f7de1');
-  c.fillStyle = '#4aa3ff'; c.beginPath(); c.ellipse(x, y, 16, 10, 0, 0, Math.PI*2); c.fill();
-  daire(x-8, y-2, 2.5, '#fff');
+  y += Math.sin(Date.now()/250) * 2;
+  oval(x+3, y+14, 16, 4, 'rgba(0,0,0,.18)');
+  ucgen(x+10,y, x+26,y-11, x+26,y+11, '#3f7fb5');
+  oval(x, y, 17, 9, isik(x, y, 17, '#e4f4ff', '#3f7fb5'));
+  ucgen(x-2,y-8, x+8,y-14, x+8,y-7, '#3f7fb5');
+  cizgi(x-6,y-6, x-2,y, x-6,y+6, 1.2, '#2c5f8a');                    // solungaç
+  for (const k of [2,8]) cizgi(x+k,y-5, x+k+4,y, x+k,y+5, 1, '#6fa8d6'); // pullar
+  oval(x-10, y-2, 2.6, 2.6, '#111'); oval(x-10.7, y-2.7, .9, .9, '#fff');
 }
 
+function agacCiz(x, y) {
+  oval(x, y+36, 34, 9, 'rgba(0,0,0,.25)');
+  c.fillStyle = '#6b4423'; c.fillRect(x-7, y, 14, 36);
+  cizgi(x-2,y+6, x-4,y+20, x-1,y+33, 1.5, '#4a2d15');
+  for (const [dx,dy,r] of [[-18,4,20],[18,4,20],[0,-16,24],[-8,-2,22],[11,-6,21]])
+    oval(x+dx, y+dy, r, r, isik(x+dx, y+dy, r, '#6fbf52', '#1f5c2a'));
+}
+
+// Çimen tutamları: bir kere rastgele yerleştirilir
+const otlar = Array.from({length:350}, () => [Math.random()*480, Math.random()*560]);
+
 function ciz() {
-  c.clearRect(0, 0, 480, 560);
+  const zemin = c.createLinearGradient(0, 0, 0, 560);
+  zemin.addColorStop(0, '#5f9e45'); zemin.addColorStop(1, '#8cc461');
+  c.fillStyle = zemin; c.fillRect(0, 0, 480, 560);
+  for (const [x,y] of otlar) cizgi(x,y, x+1,y-5, x+3,y-8, 1.3, 'rgba(40,100,30,.45)');
   for (const [x,y] of cicekler) {
-    for (let i=0;i<5;i++) daire(x+Math.cos(i*1.26)*7, y+Math.sin(i*1.26)*7, 5, '#ff9ecb');
-    daire(x, y, 4, '#fff27a');
+    cizgi(x,y+2, x-2,y+9, x,y+15, 2, '#3d7a2c');
+    for (let i=0;i<5;i++) oval(x+Math.cos(i*1.26)*6, y+Math.sin(i*1.26)*6, 6, 4, '#ff8fc4', i*1.26);
+    oval(x, y, 3.5, 3.5, '#ffe14d');
   }
-  for (const [x,y] of agaclar) {
-    c.fillStyle = '#7a4a22'; c.fillRect(x-7, y, 14, 34);
-    daire(x, y-8, 28, '#2e8b3a'); daire(x-18, y+6, 18, '#2e8b3a'); daire(x+18, y+6, 18, '#2e8b3a');
-  }
+  for (const [x,y] of agaclar) agacCiz(x, y);
   c.font = '20px sans-serif'; c.textAlign = 'center';
   for (const k of kalpler) { c.globalAlpha = k.omur/60; c.fillText('💖', k.x, k.y); }
   c.globalAlpha = 1;
   balikCiz(balik.x, balik.y);
   fareCiz(fare.x, fare.y);
   kediCiz(kedi.x, kedi.y);
-  c.globalAlpha = kus.dinlen > 0 ? 0.35 : 1;        // dinlenirken soluk görünür
+  c.globalAlpha = kus.dinlen > 0 ? 0.4 : 1;          // dinlenirken soluk görünür
   kusCiz(kus.x, kus.y);
   c.globalAlpha = 1;
 
